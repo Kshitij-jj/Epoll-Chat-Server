@@ -36,13 +36,15 @@ The server must never discard unsent bytes or send the same bytes twice.
 
 ## 4. EPOLLOUT
 
-The current direction is to monitor `EPOLLOUT` when a client has pending outgoing data that could not be fully written.
+`EPOLLOUT` is registered for a client only when `write()` returns `EAGAIN`. At that moment the client becomes `blocked`, and registering `EPOLLOUT` and setting `blocked` are one operation. A blocked client gets no write turn from the pending list, because writing to it would only return `EAGAIN` again.
 
-When the socket becomes writable, the write handler continues from the saved position. It should keep writing until the outgoing buffer is empty or `write()` reaches `EAGAIN`/`EWOULDBLOCK`.
+When `epoll_wait()` reports `EPOLLOUT` for a blocked client, the socket has room again. The `write_handler` clears `blocked`, removes the `EPOLLOUT` registration in the same step, and then runs the write loop. The loop stops in one of three ways:
 
-When there is no pending output, there is no reason to keep requesting writable notifications. The server should remove `EPOLLOUT` interest when the outgoing buffer becomes empty.
+- `write()` returns `EAGAIN` again: the client becomes blocked again, and `EPOLLOUT` is registered again.
+- The output buffer is empty and the client has caught up to `write_end`: the client has no pending work and is not blocked.
+- The output buffer is empty but the next whole message does not fit: nothing is copied, and the client waits with its shared-buffer position still on a message boundary.
 
-This avoids continuously receiving writable events for sockets that have nothing to send.
+A client with no pending work gets no epoll event, so a publish puts every receiver that now has unread messages on the pending list..
 
 ## 5. Outgoing buffer compaction
 
