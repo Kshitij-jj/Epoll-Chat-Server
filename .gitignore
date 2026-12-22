@@ -1,2 +1,11 @@
+
+# Object files
 *.o
+
+# Build binaries
 bin/
+
+# Ignore everything inside tests/
+tests/*
+!tests/*.c
+!tests/*.h
