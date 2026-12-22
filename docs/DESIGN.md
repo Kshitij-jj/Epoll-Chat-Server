@@ -36,3 +36,7 @@ Every function is checked against this list.
    Publishing appends whole messages, counters advance by whole messages,
    and eviction moves the tail to the smallest counter. A client that
    started mid-message would send garbage.
+
+8. **New clients only see Messages Published after their arrival time.**
+   This approach helps us to make our architecture clean and benficial later when
+   we make `fd` as our client id.
