@@ -75,3 +75,31 @@ Result extract_client(client *c, ring *r, u64 oldest)
         }
     } while (true);
 }
+
+Copy_Result copy_client(client *c, ring *r)
+{
+    header hdr;
+    do
+    {
+        if (c->ring_pos == r->write_end)
+        {
+            return CAUGHT_UP;
+        }
+        ring_copy(r, (u8 *)&hdr, c->ring_pos, sizeof(hdr));
+        if (hdr.fd == c->fd)
+        {
+            c->ring_pos += msg_size(&hdr);
+            continue;
+        }
+        if (hdr.len > (BUF_SIZE - c->output.len))
+        {
+            return BUF_FULL;
+        }
+        else
+        {
+            ring_copy(r, c->output.buf + c->output.len, c->ring_pos + sizeof(hdr), hdr.len);
+            c->output.len += hdr.len;
+            c->ring_pos += msg_size(&hdr);
+        }
+    } while (true);
+}
