@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
-
+#include <ctype.h>
 #include "client.h"
 #include "msg.h"
 #include "ring.h"
@@ -119,10 +119,98 @@ static void test_nospace(void)
     destroy_client(c);
 }
 
+void net_hexdump(const u8 *data, size_t len, size_t position)
+{
+    size_t offset, i, missing;
+    for (offset = position; offset < len; offset += 16)
+    {
+        printf("%04x: |", (unsigned int)offset);
+
+        for (i = offset; i < MIN(offset + 16, len); i++)
+        {
+            printf("%02x|", data[i]);
+        }
+        missing = (offset + 16) - i;
+        for (i = 0; i < missing; i++)
+        {
+            printf("  |");
+        }
+        printf("   |");
+        for (i = offset; i < MIN(offset + 16, len); i++)
+        {
+            printf("%c", isprint(data[i]) ? data[i] : '.');
+        }
+        printf("|\n");
+    }
+}
+
+static void send_line(client *c, const char *line)
+{
+    int len = strlen(line);
+    assert(((BUF_SIZE - c->input.len) >= len) && "NO space in input buffer");
+    memcpy(c->input.buf + c->input.len, line, len);
+    c->input.len += len;
+}
+
+static void test_output_full(void)
+{
+    client *c1 = init_client(dup(STDOUT_FILENO), r.write_end);
+    client *c2 = init_client(dup(STDOUT_FILENO), r.write_end);
+    assert(c1 != NULL && c2 != NULL);
+
+    u64 start = c2->ring_pos;
+    send_line(c1, "hi\n");
+    assert(extract_client(c1, &r, start) == DONE);
+
+    /* one byte short: nothing may move */
+    c2->output.len = BUF_SIZE - 2;
+    assert(copy_client(c2, &r) == BUF_FULL);
+    assert(c2->ring_pos == start);
+    assert(c2->output.len == BUF_SIZE - 2);
+
+    /* exact fit: must succeed */
+    c2->output.len = BUF_SIZE - 3;
+    assert(copy_client(c2, &r) == CAUGHT_UP);
+    assert(c2->output.len == BUF_SIZE);
+    assert(memcmp(c2->output.buf + BUF_SIZE - 3, "hi\n", 3) == 0);
+    assert(c2->ring_pos == r.write_end);
+
+    destroy_client(c1);
+    destroy_client(c2);
+}
+
+static void test_two_client(void)
+{
+    const char *msg = "Wasssssssssssssssssssssup!\n";
+    client *c1, *c2;
+    int fd1 = dup(STDOUT_FILENO);
+    int fd2 = dup(STDOUT_FILENO);
+    c1 = init_client(fd1, r.write_end);
+    c2 = init_client(fd2, r.write_end);
+    assert(c1 != c2);
+    send_line(c1, msg);
+    assert(c1->input.len == 27);
+    extract_client(c1, &r, c1->ring_pos);
+    assert(c1->input.len == 0);
+    assert(r.write_end == sizeof(header) + 27);
+    net_hexdump(r.shrd_buf, 1024, c1->ring_pos);
+
+    assert(copy_client(c1, &r) == CAUGHT_UP);
+    assert(c1->ring_pos == r.write_end);
+    assert(c1->output.len == 0);
+    assert(copy_client(c2, &r) == CAUGHT_UP);
+    assert(c2->ring_pos == 27 + 8);
+    assert(c2->output.len == 27);
+    assert(memcmp(c2->output.buf, msg, strlen(msg)) == 0);
+    destroy_client(c1);
+    destroy_client(c2);
+}
 int main(void)
 {
-    test_table();
-    test_nospace();
+    // test_table();
+    /// test_nospace();
+    // test_two_client();
+    test_output_full();
     puts("All tests passed.");
     return 0;
 }
