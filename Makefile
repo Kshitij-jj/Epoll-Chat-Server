@@ -20,3 +20,6 @@ test_client: $(TEST_DIR)/test_client.c $(SRC_DIR)/client.c $(SRC_DIR)/buf.c $(SR
 	
 test_pending: $(TEST_DIR)/test_pending.c $(SRC_DIR)/pending.c $(SRC_DIR)/client.c $(SRC_DIR)/buf.c $(SRC_DIR)/ring.c $(SRC_DIR)/msg.c
 	$(CC) $(CFLAGS) $(INCLUDE) $(TEST_DIR)/test_pending.c $(SRC_DIR)/pending.c $(SRC_DIR)/client.c $(SRC_DIR)/buf.c $(SRC_DIR)/ring.c $(SRC_DIR)/msg.c -o $(TEST_DIR)/test_pending
+
+test_server: $(SRC_DIR)/server.c $(TEST_DIR)/test_server.c
+	$(CC) $(CFLAGS) $(INCLUDE) $(TEST_DIR)/test_server.c $(SRC_DIR)/server.c -o $(TEST_DIR)/test_server
