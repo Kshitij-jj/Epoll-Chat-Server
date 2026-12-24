@@ -1,10 +1,9 @@
 CC = gcc
-CFLAGS = -Wall -Wextra
+CFLAGS = -std=c11 -D_GNU_SOURCE -Wall -Wextra -Wpedantic -Werror -g -fsanitize=address,undefined
 INCLUDE = -Iinclude -Isrc -Itests
 SRC_DIR = src
 TEST_DIR = tests
 INCLUDE_DIR = include
-
 
 # for tests
 test_buf: $(TEST_DIR)/test_buf.c $(SRC_DIR)/buf.c
@@ -19,3 +18,5 @@ test_ring: $(TEST_DIR)/test_ring.c
 test_client: $(TEST_DIR)/test_client.c $(SRC_DIR)/client.c $(SRC_DIR)/buf.c $(SRC_DIR)/ring.c $(SRC_DIR)/msg.c
 	$(CC) $(CFLAGS) $(INCLUDE) $(TEST_DIR)/test_client.c $(SRC_DIR)/client.c  $(SRC_DIR)/buf.c $(SRC_DIR)/ring.c  $(SRC_DIR)/msg.c -o $(TEST_DIR)/test_client
 	
+test_pending: $(TEST_DIR)/test_pending.c $(SRC_DIR)/pending.c $(SRC_DIR)/client.c $(SRC_DIR)/buf.c $(SRC_DIR)/ring.c $(SRC_DIR)/msg.c
+	$(CC) $(CFLAGS) $(INCLUDE) $(TEST_DIR)/test_pending.c $(SRC_DIR)/pending.c $(SRC_DIR)/client.c $(SRC_DIR)/buf.c $(SRC_DIR)/ring.c $(SRC_DIR)/msg.c -o $(TEST_DIR)/test_pending
