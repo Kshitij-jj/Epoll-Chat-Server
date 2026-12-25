@@ -1,11 +1,37 @@
 #include "server.h"
+#include <sys/epoll.h>
 int main()
 {
-    int fd = server_listen(8080);
-    if (fd == -1)
+    server s;
+    if (server_init(&s, 8080) == -1)
     {
-        printf("Server Err\n");
+        return -1;
     }
-    pause();
+    printf("size: %ld\n", sizeof(s));
+    struct epoll_event ev[100];
+    int res;
+    for (;;)
+    {
+        res = epoll_wait(s.epfd, ev, 100, -1);
+        if (res == -1)
+        {
+            if (errno == EINTR)
+            {
+                continue;
+            }
+
+            perror("epoll_wait ");
+            server_destroy(&s);
+            return -1;
+        }
+        int i;
+        for (i = 0; i < res; i++)
+        {
+            if (ev[i].data.ptr == NULL)
+            {
+                accept_handler(&s);
+            }
+        }
+    }
     return 0;
 }
