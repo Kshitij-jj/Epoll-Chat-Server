@@ -1,7 +1,7 @@
 
 # Object files
 *.o
-
+obj/
 # Build binaries
 bin/
 
