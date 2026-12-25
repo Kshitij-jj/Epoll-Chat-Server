@@ -194,7 +194,7 @@ static u64 oldest_pos(const server *s)
             continue;
         if (s->clients[i]->ring_pos < oldest)
         {
-            oldest = s->clients[i].ring_pos;
+            oldest = s->clients[i]->ring_pos;
         }
     }
     return oldest;
