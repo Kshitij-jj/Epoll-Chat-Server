@@ -1,19 +1,56 @@
-# Epoll Chat Server
+# Multi-Client Chat Server
 
-## Project Description
+A single-threaded TCP chat server in C for Linux, built on non-blocking sockets and edge-triggered `epoll`. Every line a client sends is relayed to all other connected clients.
 
-    This project is about building a multi-client TCP chat server.
+## Build and run
 
-    I chose this project because I wanted to understand TCP connection states more deeply. I've also always been fascinated by state machines. While designing DFA and NFA during my theoretical computer science studies, the idea of a system transitioning from one state to another based on certain conditions seemed particularly interesting. I wanted to explore similar concepts in a practical system.
+```
+make
+./bin/server 8080
+nc 127.0.0.1 8080      # in two or more other terminals
+```
 
-## Why epoll instead of poll or select?
+It builds with `-std=c11 -Wall -Wextra -Wpedantic -Werror` and AddressSanitizer and UBSan enabled.
 
-    While implementing an echo server using `poll()`, I learned about some of its performance limitations. The file descriptor array needs to be transferred from user space to kernel space on each call, and the kernel scans the descriptors to identify those that are ready for I/O.
+## Behaviour
 
-    This introduces an O(n) scanning cost, which becomes increasingly expensive as the number of monitored file descriptors grows.
+- Messages are lines ending in a newline, at most 1024 bytes including it. A longer line is discarded.
+- You don't receive your own messages.
+- A new client sees only messages sent after it joined.
+- Up to 100 clients. Further connections are closed.
 
-    Linux `epoll` addresses this differently by maintaining an interest list and a ready list inside the kernel. Instead of scanning all monitored descriptors on every wait operation, `epoll_wait()` returns the descriptors that are ready for I/O.
+## Design
 
-    I wanted to explore this mechanism in depth and understand how it works internally.
+```
+client socket -> input buffer -> shared ring (1 MiB) -> output buffer -> client socket
+                  per client        one copy             per client
+```
 
-    The initial objective is to build a server capable of handling at least 100 concurrent client connections.
+**One shared ring.** Each message is stored once, with a header naming its sender. Every client keeps a counter of how far it has read, so broadcasting needs no per-client message queue.
+
+**Slow clients.** Publishing never waits. If the ring has no space, the client furthest behind is marked for removal until the message fits.
+
+**Fairness.** A turn is limited to about 1 KiB of reading or 100 KiB of writing. A client with work left goes on a pending list, because edge-triggered `epoll` will not report it again. While that list is non-empty, `epoll_wait` does not sleep.
+
+**Blocked writers.** `EPOLLOUT` is registered only after `write` returns `EAGAIN`.
+
+**Safe removal.** Handlers only mark a client. It is closed and freed at the end of the loop pass, so nothing later in the pass holds a freed pointer.
+
+## Testing
+
+With the server running and no other clients connected:
+
+```
+make bin/test_all
+./bin/test_all 8080
+```
+
+This checks relaying, no echo, split and batched lines, abrupt disconnects and 50 simultaneous clients.
+
+## Known limitations
+
+- Eviction of slow clients has no test yet.
+- Bytes are relayed unfiltered, so a client can send terminal escape sequences to others.
+- No encryption, authentication, nicknames or rooms.
+- Listens on loopback only.
+- Running out of file descriptors is not handled.
