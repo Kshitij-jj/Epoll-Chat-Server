@@ -1,8 +1,12 @@
 #ifndef CLIENT_H
 #define CLIENT_H
+#define MAX_CLIENTS 100
+#define BUDGET_COUNT 1024
+#define WRITE_BUDGET_COUNT MAX_CLIENTS *BUDGET_COUNT
 #include "buf.h"
 #include "ring.h"
 #include "msg.h"
+
 typedef enum
 {
     NORMAL,
