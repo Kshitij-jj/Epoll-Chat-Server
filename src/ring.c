@@ -1,4 +1,9 @@
 #include "ring.h"
+void ring_init(ring *r)
+{
+    r->write_end = 0;
+}
+
 bool ring_space(const ring *r, u64 oldest, size_t *out)
 {
     if (oldest > r->write_end)

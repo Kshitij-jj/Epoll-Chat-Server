@@ -7,7 +7,7 @@ typedef struct
     u8 shrd_buf[RING_CAP];
     u64 write_end;
 } ring;
-
+void ring_init(ring *);
 /*
 This function store the bytes in the shared_buffer(ring).
 It does not care about overwriting, caller must check all requirements beforehand and only proceed.
